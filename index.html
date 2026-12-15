@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://*.supabase.co wss://*.supabase.co; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none';"
+  >
+  <title>ToneMaster V4 Admin Control</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header>
+    <div>
+      <h1>ToneMaster V4 · Admin Control</h1>
+      <div class="muted" id="admin-identity">Firebase Auth + Supabase Backend · Single Authorised Owner</div>
+    </div>
+    <div class="toolbar" id="session-controls" hidden>
+      <span class="muted" id="idle-timer-label">Session active</span>
+      <button type="button" id="refresh-all-btn">Refresh</button>
+      <button type="button" id="sign-out-btn" class="danger">Sign out</button>
+    </div>
+  </header>
+
+  <div id="status-banner" class="notice" hidden></div>
+
+  <section id="login-section" class="card login-box">
+    <h2>Administrator Sign-In</h2>
+    <p class="muted">Sign in with your verified ToneMaster administrator Firebase account.</p>
+    <form id="login-form" class="stack-gap">
+      <label>
+        Email
+        <input id="login-email" type="email" autocomplete="username" placeholder="manqobagininda982@gmail.com" required>
+      </label>
+      <label>
+        Password
+        <input id="login-password" type="password" autocomplete="current-password" placeholder="Password" required>
+      </label>
+      <button type="submit" class="primary">Sign in to Admin Panel</button>
+    </form>
+  </section>
+
+  <section id="not-authorised-section" class="card login-box" hidden>
+    <h2>Not Authorised</h2>
+    <p class="muted" id="not-authorised-detail">
+      This account is not authorised to access ToneMaster Administration.
+    </p>
+    <button type="button" id="not-auth-back-btn">Return to Sign-In</button>
+  </section>
+
+  <main id="dashboard-main" hidden>
+    <nav class="tabs" aria-label="Admin sections">
+      <button type="button" class="tab-btn active" data-tab="overview">Overview &amp; Devices</button>
+      <button type="button" class="tab-btn" data-tab="users">Users</button>
+      <button type="button" class="tab-btn" data-tab="packs">Store Packs (500 MB)</button>
+      <button type="button" class="tab-btn" data-tab="maintenance">Maintenance &amp; Config</button>
+      <button type="button" class="tab-btn" data-tab="logs">Licence History &amp; Audit</button>
+    </nav>
+
+    <section id="tab-overview">
+      <div class="stats-grid" id="stats-grid"></div>
+      <div class="card">
+        <div class="row-gap">
+          <h2>Devices &amp; Licences</h2>
+          <input id="device-search" placeholder="Filter email, UID, Device ID, or state">
+        </div>
+        <div class="scroll">
+          <table id="devices-table"></table>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-users" hidden>
+      <div class="card">
+        <div class="row-gap">
+          <h2>Registered Firebase Users</h2>
+          <input id="user-search" placeholder="Search email or UID">
+        </div>
+        <div class="scroll">
+          <table id="users-table"></table>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-packs" hidden>
+      <div class="card">
+        <h2>Upload &amp; Publish Pack (up to 500 MB ZIP)</h2>
+        <form id="pack-upload-form" class="stack-gap">
+          <div class="form-grid">
+            <label>
+              Pack Type
+              <select id="pack-type">
+                <option value="instrument">Instrument Pack</option>
+                <option value="beat">Beat Pack (20-Pad)</option>
+              </select>
+            </label>
+            <label>
+              Pack ID (slug)
+              <input id="pack-id" placeholder="e.g. gospel-grand-v4" required>
+            </label>
+            <label>
+              Title
+              <input id="pack-title" placeholder="e.g. Gospel Grand V4" required>
+            </label>
+            <label>
+              Category
+              <input id="pack-category" value="Piano" required>
+            </label>
+            <label id="pack-bpm-wrap">
+              BPM (Beats only)
+              <input id="pack-bpm" type="number" min="30" max="300" value="120">
+            </label>
+            <label>
+              Pricing Model
+              <select id="pack-pricing">
+                <option value="licence_included">Included with Licence</option>
+                <option value="free">Free</option>
+                <option value="paid">Paid Add-On</option>
+              </select>
+            </label>
+            <label>
+              Price (ZAR)
+              <input id="pack-price" type="number" min="0" value="0">
+            </label>
+            <label>
+              Version
+              <input id="pack-version" value="1.0.0" required>
+            </label>
+          </div>
+          <label>
+            Description
+            <textarea id="pack-description" placeholder="Short pack overview for Store screen"></textarea>
+          </label>
+          <div class="row-gap">
+            <label>
+              Select Pack ZIP (max 500 MB)
+              <input id="pack-file" type="file" accept=".zip,application/zip" required>
+            </label>
+            <label class="row-gap">
+              <input id="pack-publish-now" type="checkbox">
+              Publish immediately
+            </label>
+          </div>
+          <div class="muted" id="pack-file-meta">No file selected.</div>
+          <progress id="pack-upload-progress" max="100" value="0" hidden></progress>
+          <div>
+            <button type="submit" class="primary" id="pack-upload-submit">Compute SHA-256 &amp; Upload Pack</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="card">
+        <h2>Instrument Packs</h2>
+        <div class="scroll"><table id="instrument-packs-table"></table></div>
+      </div>
+
+      <div class="card">
+        <h2>Beat Packs</h2>
+        <div class="scroll"><table id="beat-packs-table"></table></div>
+      </div>
+    </section>
+
+    <section id="tab-maintenance" hidden>
+      <div class="card">
+        <h2>Maintenance Mode (Live Push via Supabase Realtime)</h2>
+        <form id="maintenance-form" class="stack-gap">
+          <label class="row-gap">
+            <input id="maint-enabled" type="checkbox">
+            Enable full-screen Maintenance Mode across all Android apps
+          </label>
+          <label>
+            Maintenance Message
+            <textarea id="maint-message" placeholder="ToneMaster is undergoing scheduled maintenance. Please check back shortly."></textarea>
+          </label>
+          <div>
+            <button type="submit" class="primary">Save Maintenance State</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="card">
+        <h2>Store &amp; Version Announcements</h2>
+        <form id="config-form" class="stack-gap">
+          <div class="form-grid">
+            <label>
+              Latest Android Version
+              <input id="cfg-latest-version" value="1.0" required>
+            </label>
+            <label>
+              Min Supported Version
+              <input id="cfg-min-version" value="1.0" required>
+            </label>
+            <label class="row-gap">
+              <input id="cfg-store-enabled" type="checkbox" checked>
+              Enable Cloud Store
+            </label>
+          </div>
+          <label>
+            Global Announcement Banner
+            <textarea id="cfg-announcement" placeholder="Optional announcement shown in Settings / Store"></textarea>
+          </label>
+          <div>
+            <button type="submit" class="primary">Save App Configuration</button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <section id="tab-logs" hidden>
+      <div class="card">
+        <h2>Licence History</h2>
+        <div class="scroll"><table id="history-table"></table></div>
+      </div>
+      <div class="card">
+        <h2>Admin Activity Logs</h2>
+        <div class="scroll"><table id="audit-table"></table></div>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="licence-dialog">
+    <form id="licence-form" class="stack-gap" method="dialog">
+      <h2 id="licence-dialog-title">Manage Device Licence</h2>
+      <div class="muted" id="licence-dialog-target"></div>
+      <label>
+        Action
+        <select id="licence-action">
+          <option value="grantLicence">Grant / Activate Licence</option>
+          <option value="extendLicence">Extend Active Licence</option>
+        </select>
+      </label>
+      <label>
+        Duration Mode
+        <select id="licence-duration-mode">
+          <option value="lifetime">Lifetime (No Expiry)</option>
+          <option value="days">Timed — Days</option>
+          <option value="hours">Timed — Hours</option>
+        </select>
+      </label>
+      <label id="licence-duration-value-wrap" hidden>
+        Duration Amount
+        <input id="licence-duration-value" type="number" min="1" value="30">
+      </label>
+      <label>
+        Bank / WhatsApp Reference
+        <input id="licence-reference" placeholder="e.g. EFT-R500-1234">
+      </label>
+      <label>
+        Admin Note
+        <input id="licence-note" placeholder="Optional internal note">
+      </label>
+      <div class="row-gap">
+        <button type="submit" class="primary">Confirm</button>
+        <button type="button" id="licence-cancel-btn">Cancel</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
